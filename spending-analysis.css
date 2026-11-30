@@ -1,0 +1,51 @@
+#spendingAnalysis .spending-overview {
+    background: var(--paper);
+    border-color: var(--line);
+}
+
+#spendingAnalysis .spending-icon {
+    display: inline-block;
+    margin-inline-end: .4rem;
+}
+
+#spendingAnalysis .spending-comparisons,
+#spendingAnalysis .spending-actions,
+#spendingAnalysis .spending-actions > div {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .35rem .65rem;
+}
+
+#spendingAnalysis td .spending-comparisons { justify-content: flex-end; }
+
+#spendingAnalysis .spending-period {
+    display: inline-block;
+    padding: .06em .45em;
+    border-radius: .35rem;
+    font-size: .83em;
+    font-weight: 650;
+    white-space: nowrap;
+}
+
+#spendingAnalysis .spending-current { color: #39492f; background: #e5ebdd; }
+#spendingAnalysis .spending-previous { color: #6c4b18; background: #f2e7d3; }
+#spendingAnalysis .spending-typical { color: #5f4670; background: #ece4f1; }
+#spendingAnalysis .spending-increase { color: #a3332e; font-weight: 700; }
+#spendingAnalysis .spending-decrease { color: #245c8c; font-weight: 700; }
+
+#spendingAnalysis .spending-actions {
+    justify-content: space-between;
+    margin-block: 1.15rem .6rem;
+}
+
+#spendingAnalysis .spending-actions button {
+    padding: .32rem .68rem;
+    border: 1px solid var(--line);
+    border-radius: .4rem;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: .85rem;
+}
+
+#spendingAnalysis .spending-actions button:hover { background: var(--paper); }

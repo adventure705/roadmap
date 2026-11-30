@@ -40,14 +40,17 @@
         });
         const details = { settlement };
         const categories = new Map();
+        const items = [];
         for (const category of new Set(settlement.map(categoryOf))) {
             const { rows } = buildDetails({ details }, y, m, category);
+            const categoryItems = rows.flatMap(row => row.items);
+            items.push(...categoryItems);
             categories.set(category, {
-                stats: paymentStats(rows.flatMap(row => row.items)),
+                stats: paymentStats(categoryItems),
                 merchants: new Map(rows.map(row => [row.name, paymentStats(row.items)])),
             });
         }
-        return categories;
+        return { categories, stats: paymentStats(items) };
     }
 
     function compareMerchant(name, current, previous, history) {
@@ -69,14 +72,14 @@
         const history = [previous];
         for (let offset = 2; offset <= 6; offset++) history.push(snapshot(years, year, month - offset, day));
         const recorded = history.filter(Boolean);
-        const names = new Set([...(current?.keys() || []), ...(previous?.keys() || []),
-            ...recorded.flatMap(period => [...period.keys()])]);
+        const names = new Set([...(current?.categories.keys() || []), ...(previous?.categories.keys() || []),
+            ...recorded.flatMap(period => [...period.categories.keys()])]);
         const categories = [];
 
         for (const name of names) {
-            const now = current?.get(name);
-            const prior = previous?.get(name);
-            const past = recorded.map(period => period.get(name));
+            const now = current?.categories.get(name);
+            const prior = previous?.categories.get(name);
+            const past = recorded.map(period => period.categories.get(name));
             const stats = now?.stats || empty;
             const priorStats = prior?.stats || empty;
             const typical = median(past.map(period => period?.stats.total ?? 0));
@@ -91,12 +94,19 @@
                 .sort((a, b) => b.current.paid - a.current.paid || b.previous.paid - a.previous.paid || a.name.localeCompare(b.name, 'ko'));
             categories.push({
                 name, stats, priorStats, typical, typicalCount, typicalAverage, merchants,
-                lastYear: lastYear ? (lastYear.get(name)?.stats.total ?? 0) : null,
+                lastYear: lastYear ? (lastYear.categories.get(name)?.stats.total ?? 0) : null,
             });
         }
 
         categories.sort((a, b) => b.stats.total - a.stats.total || b.priorStats.total - a.priorStats.total || a.name.localeCompare(b.name, 'ko'));
-        return { categories, recordedMonths: recorded.length, hasCurrent: current !== null, hasPrevious: previous !== null };
+        const overall = {
+            stats: current?.stats || empty,
+            priorStats: previous?.stats || empty,
+            typical: median(recorded.map(period => period.stats.total)),
+            typicalCount: median(recorded.map(period => period.stats.count)),
+            typicalAverage: median(recorded.map(period => period.stats.average).filter(value => value != null)),
+        };
+        return { overall, categories, recordedMonths: recorded.length, hasCurrent: current !== null, hasPrevious: previous !== null };
     }
 
     root.buildSpendingAnalysis = buildSpendingAnalysis;

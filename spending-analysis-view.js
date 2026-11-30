@@ -1,11 +1,7 @@
 (function (root) {
     'use strict';
 
-    const format = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 });
-    const won = value => value == null ? '—' : `${format.format(Math.round(value))}원`;
-    const count = value => value == null ? '—' : `${format.format(value)}회`;
-    const change = value => value == null ? '자료 없음' : `${value > 0 ? '+' : value < 0 ? '−' : ''}${won(Math.abs(value))}`;
-    const escapeHTML = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+    const { won, count, change, escapeHTML, metric, iconLabel, comparisonLine, periodLabel, renderSummary } = root.spendingAnalysisDisplay;
 
     function largestIncrease(merchants, baseline) {
         return merchants.reduce((best, row) => {
@@ -50,45 +46,45 @@
         const top = merchants.find(row => row.current.paid > 0);
         const largest = stats.largest;
         const comparison = item => item ? `${escapeHTML(item.row.name)} · ${change(item.increase)}` : '증가한 사용처 없음';
-        const metric = (label, value) => `<div><dt class="text-sm text-gray-400">${label}</dt><dd class="font-semibold">${value}</dd></div>`;
+        const compare = (current, previous, usual, format) => comparisonLine(format(current), format(model.hasPrevious ? previous : null), format(usual));
         const rows = merchants.map(row => `<tr class="border-t border-white/10">
             <th scope="row" class="py-2 pr-4 text-left font-medium">${escapeHTML(row.name)}</th>
             <td class="py-2 pr-4 text-right">${won(row.current.total)}</td>
             <td class="py-2 pr-4 text-right">${model.hasPrevious ? `${won(row.previous.total)}<br><small>${change(row.current.total - row.previous.total)}</small>` : '—'}</td>
             <td class="py-2 pr-4 text-right">${row.typical == null ? '—' : `${won(row.typical)}<br><small>${change(row.current.total - row.typical)}</small>`}</td>
-            <td class="py-2 pr-4 text-right">${model.hasPrevious ? `${count(row.previous.count)} → ` : ''}${count(row.current.count)}<br><small>평소 ${count(row.typicalCount)}</small></td>
-            <td class="py-2 text-right">${model.hasPrevious ? `${won(row.previous.average)} → ` : ''}${won(row.current.average)}<br><small>평소 ${won(row.typicalAverage)}</small></td>
+            <td class="py-2 pr-4 text-right">${compare(row.current.count, row.previous.count, row.typicalCount, count)}</td>
+            <td class="py-2 text-right">${compare(row.current.average, row.previous.average, row.typicalAverage, won)}</td>
         </tr>`).join('');
 
         return `<details data-category="${escapeHTML(name)}" class="rounded-xl border border-white/10"${expanded ? ' open' : ''}>
             <summary class="cursor-pointer px-4 py-3">
                 <strong>${escapeHTML(name)} · ${won(stats.total)}</strong>
-                <span class="ml-2 inline-block text-sm text-gray-400">전월 ${change(previousChange)} · 평소 ${change(typicalChange)}</span>
+                <span class="ml-2 inline-block text-sm">${periodLabel('previous')} ${change(previousChange)} · ${periodLabel('typical')} ${change(typicalChange)}</span>
             </summary>
             <div class="space-y-4 border-t border-white/10 p-4">
                 <dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    ${metric('지출액 비교', `이번 달 ${won(stats.total)} · 전월 ${won(model.hasPrevious ? priorStats.total : null)} · 평소 ${won(typical)}`)}
-                    ${metric('가장 많이 쓴 곳', top ? `${escapeHTML(top.name)} · ${won(top.current.paid)} · 전체 결제액의 ${Math.round(top.current.paid / stats.paid * 100)}%` : '결제 없음')}
-                    ${metric('전월보다 가장 많이 늘어난 곳', model.hasPrevious ? comparison(previousIncrease) : '자료 없음')}
-                    ${metric('평소보다 가장 많이 늘어난 곳', typical != null ? comparison(typicalIncrease) : '자료 없음')}
-                    ${metric('결제 횟수', `이번 달 ${count(stats.count)} · 전월 ${count(model.hasPrevious ? priorStats.count : null)} · 평소 ${count(typicalCount)}`)}
-                    ${metric('한 건당 결제액', `이번 달 ${won(stats.average)} · 전월 ${won(model.hasPrevious ? priorStats.average : null)} · 평소 ${won(typicalAverage)}`)}
-                    ${metric('가장 큰 결제', largest ? `${escapeHTML(largest.name)} · ${won(largest.amount)}` : '결제 없음')}
-                    ${stats.refunds ? metric('이번 달 환불', won(stats.refunds)) : ''}
-                    ${lastYear != null ? metric('작년 같은 달 대비', change(stats.total - lastYear)) : ''}
+                    ${metric('💳', '지출액 비교', compare(stats.total, priorStats.total, typical, won))}
+                    ${metric('🛍️', '가장 많이 쓴 곳', top ? `${escapeHTML(top.name)} · ${won(top.current.paid)} · 전체 결제액의 ${Math.round(top.current.paid / stats.paid * 100)}%` : '결제 없음')}
+                    ${metric('📈', '전월보다 가장 많이 늘어난 곳', model.hasPrevious ? comparison(previousIncrease) : '자료 없음')}
+                    ${metric('📊', '평소보다 가장 많이 늘어난 곳', typical != null ? comparison(typicalIncrease) : '자료 없음')}
+                    ${metric('🧾', '결제 횟수', compare(stats.count, priorStats.count, typicalCount, count))}
+                    ${metric('🏷️', '한 건당 결제액', compare(stats.average, priorStats.average, typicalAverage, won))}
+                    ${metric('💰', '가장 큰 결제', largest ? `${escapeHTML(largest.name)} · ${won(largest.amount)}` : '결제 없음')}
+                    ${stats.refunds ? metric('↩️', '이번 달 환불', won(stats.refunds)) : ''}
+                    ${lastYear != null ? metric('📅', '작년 같은 달 대비', change(stats.total - lastYear)) : ''}
                 </dl>
                 ${rows ? `<div class="overflow-x-auto" tabindex="0" role="region" aria-label="${escapeHTML(name)} 사용처별 비교">
                     <table class="w-full whitespace-nowrap text-sm">
                         <caption class="pb-2 text-left font-semibold">사용처별 비교</caption>
                         <thead class="text-gray-400"><tr>
-                            <th scope="col" class="pr-4 text-left">사용처</th><th scope="col" class="pr-4 text-right">이번 달</th>
-                            <th scope="col" class="pr-4 text-right">전월 · 차이</th><th scope="col" class="pr-4 text-right">평소 · 차이</th>
+                            <th scope="col" class="pr-4 text-left">사용처</th><th scope="col" class="pr-4 text-right">${periodLabel('current')}</th>
+                            <th scope="col" class="pr-4 text-right">${periodLabel('previous')} · 차이</th><th scope="col" class="pr-4 text-right">${periodLabel('typical')} · 차이</th>
                             <th scope="col" class="pr-4 text-right">결제 횟수</th><th scope="col" class="text-right">건당 금액</th>
                         </tr></thead><tbody>${rows}</tbody>
                     </table>
                 </div>` : ''}
                 <div class="rounded-lg bg-white/5 p-3">
-                    <h4 class="font-semibold"><span aria-hidden="true">◎</span> 다음 달 코칭</h4>
+                    <h4 class="font-semibold">${iconLabel('◎', '다음 달 코칭')}</h4>
                     <p class="mt-1 text-sm">${coaching(category, previousIncrease, typicalIncrease, model.hasPrevious)}</p>
                 </div>
             </div>
@@ -123,6 +119,18 @@
             ? `평소 · 직전 6개월 중 카드 내역이 있는 ${model.recordedMonths}개월의 중앙값`
             : '평소 · 비교할 카드 내역 없음';
         content.innerHTML = `<p class="mt-2 text-sm text-gray-400">${year}년 ${month + 1}월 · ${day ? `1~${day}일 같은 기간 비교` : '월 전체 비교'}<br>${coverage} · 지출액은 환불 차감</p>
-            <div class="mt-4 space-y-2">${model.categories.map(category => renderCategory(category, model, expanded.has(category.name))).join('')}</div>`;
+            ${renderSummary(model)}
+            <div class="spending-actions"><h4 class="font-semibold">항목별 소비 분석</h4>
+                <div><button type="button" data-open="false" aria-controls="spendingCategories">모두 접기</button>
+                <button type="button" data-open="true" aria-controls="spendingCategories">모두 펼치기</button></div>
+            </div>
+            <div id="spendingCategories" class="space-y-2">${model.categories.map(category => renderCategory(category, model, expanded.has(category.name))).join('')}</div>`;
+        for (const button of content.querySelectorAll('.spending-actions button')) {
+            button.onclick = () => {
+                for (const category of content.querySelectorAll('#spendingCategories > details')) {
+                    category.open = button.dataset.open === 'true';
+                }
+            };
+        }
     };
 })(typeof window !== 'undefined' ? window : globalThis);
