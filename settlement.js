@@ -466,6 +466,7 @@ function applyBatchCategoryToDetail() {
         const item = yearData.details.settlement.find(t => t.id === id);
         if (item) {
             item.category = targetCat;
+            delete item.categoryAutomaticallyAssigned;
             count++;
         }
     });
@@ -489,6 +490,7 @@ function updateItemCategory(id, newCat) {
     const item = yearData.details.settlement.find(t => t.id === id);
     if (item) {
         item.category = newCat;
+        delete item.categoryAutomaticallyAssigned;
         saveData();
         updateSettlementUI();
     }
@@ -857,12 +859,32 @@ function processRawExcelData(rows) {
     alert('엑셀 형식을 인식하지 못했습니다. ("이용일", "이용가맹점", "결제원금" 또는 "이용금액" 컬럼이 필요합니다.)\n확인된 헤더가 없습니다.');
 }
 
+function buildSettlementCategoryHistory(years) {
+    const categoriesByName = new Map();
+
+    for (const yearData of Object.values(years)) {
+        for (const item of yearData?.details?.settlement || []) {
+            const name = String(item.name ?? '').trim();
+            if (!name || !item.category || item.categoryAutomaticallyAssigned) continue;
+
+            if (!categoriesByName.has(name)) {
+                categoriesByName.set(name, item.category);
+            } else if (categoriesByName.get(name) !== item.category) {
+                categoriesByName.set(name, '');
+            }
+        }
+    }
+
+    return categoriesByName;
+}
+
 function parseRows(dataRows, dIdx, tIdx, aIdx) {
     // To Classification Queue (Global pending queue)
     pendingClassifications = [];
 
     const resultStats = {};
     let totalAdded = 0;
+    const categoriesByName = buildSettlementCategoryHistory(roadmapData.years);
 
     // We need to access/create year data dynamically
     const ensureYearData = (year) => {
@@ -906,8 +928,6 @@ function parseRows(dataRows, dIdx, tIdx, aIdx) {
         if (!yearData.details.settlement) yearData.details.settlement = [];
 
         const list = yearData.details.settlement;
-        // Safe access to rules
-        const rules = (yearData.settlementData && yearData.settlementData.rules) ? yearData.settlementData.rules : {};
 
         const rawAmount = row[aIdx];
         let amount = parseInt(String(rawAmount).replace(/,/g, '')) || 0;
@@ -920,24 +940,14 @@ function parseRows(dataRows, dIdx, tIdx, aIdx) {
         const isDup = list.some(it => it.date === formattedDate && it.name === desc && it.amount === amount);
         if (isDup) return;
 
-        // Auto Classify Logic
-        let category = '';
-
-        // 1. Exact Match
-        if (rules[desc]) {
-            category = rules[desc];
-        } else {
-            // 2. Keyword Match (Partial)
-            const matchedKey = Object.keys(rules).find(key => desc.includes(key));
-            if (matchedKey) category = rules[matchedKey];
-        }
-
+        const category = categoriesByName.get(desc) || '';
         const newItem = {
             id: Date.now() + Math.random().toString(),
             date: formattedDate,
             name: desc,
             amount: amount,
             category: category,
+            ...(category ? { categoryAutomaticallyAssigned: true } : {}),
             targetYear: y
         };
 
