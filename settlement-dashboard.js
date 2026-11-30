@@ -212,6 +212,7 @@
     }
 
     root.renderSettlementDashboard = renderSettlementDashboard;
+    root.settlementSpending = { amountOf, buildDetails, categoryOf, monthOf };
     root.buildDashboardTrendSVG = buildDashboardTrendSVG;
     root.openSettlementCategoryDetails = (category, year, month, opener) => {
         detailOrigin = 'chart';

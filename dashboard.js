@@ -18,6 +18,7 @@ function updateUI() {
 }
 
 function updateDashboard() {
+    renderSpendingAnalysis(roadmapData.years, currentYear, currentMonth);
     const yearData = roadmapData.years[currentYear];
     if (!yearData) return;
 

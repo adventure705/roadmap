@@ -113,6 +113,14 @@
                 </div>
             </div>
 
+            <section class="glass-panel rounded-2xl p-4 sm:p-6 mb-8" aria-labelledby="spendingAnalysisTitle">
+                <h3 id="spendingAnalysisTitle" class="text-lg font-semibold">월별 소비 분석</h3>
+                <label id="spendingAnalysisPeriod" class="text-sm leading-8" hidden>
+                    <input id="spendingAnalysisFullMonth" type="checkbox">
+                    이번 달 입력 완료 · 월 전체 비교
+                </label>
+                <div id="spendingAnalysis"></div>
+            </section>
 
         </section>
     </main>
@@ -123,7 +131,9 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
     <script src="firebase_init.js"></script>
     <script src="data.js"></script>
-    <script src="dashboard.js"></script>
+    <script src="settlement-dashboard.js"></script>
+    <script src="spending-analysis.js"></script>
+    <script src="spending-analysis-view.js"></script>
     <script src="dashboard.js"></script>
     <script>
         window.addEventListener('load', () => {
