@@ -1,17 +1,11 @@
-import { annualTabs, canExport, filenamePart, findImageBlocks, imageFilename, imageTabs } from './dashboard-image-blocks.js';
+import { canExport, filenamePart, findImageBlocks, imageFilename, imageTabs } from './dashboard-image-blocks.js';
 import { captureImage, downloadFile, loadLibrary } from './dashboard-image-capture.js';
 
-const page = document.getElementById('dashboardImageExportScript')?.dataset.page;
 const frames = new WeakMap();
 window.getDashboardImageSnapshot = frame => frames.get(frame);
 
 const periodOf = (year, month) => `${year}-${String(month + 1).padStart(2, '0')}`;
 
-function pagePeriod() {
-    const displayedYear = document.querySelector('#sheetYearDisplay, #dashboardYearDisplay, #currentYearDisplay, #yearDisplay')?.textContent;
-    const year = Number(displayedYear?.match(/\d{4}/)?.[0]) || currentYear;
-    return annualTabs.has(page) ? String(year) : periodOf(year, currentMonth);
-}
 
 function namedBlocks(doc, tab, period) {
     const used = new Set();
@@ -51,8 +45,10 @@ function exportViews(frame, tab, snapshot) {
     }
     if (tab === 'dashboard' && snapshot.fullMonth) {
         const field = frame.contentDocument.getElementById('spendingAnalysisFullMonth');
-        field.checked = true;
-        field.onchange?.();
+        if (field) {
+            field.checked = true;
+            field.onchange?.();
+        }
     }
     if (typeof view.toggleFinancialDashboard === 'function' && frame.contentDocument.getElementById('financialDashboardView')) {
         return [() => view.toggleFinancialDashboard(false), () => view.toggleFinancialDashboard(true)];
@@ -100,14 +96,11 @@ async function addTab(zip, tab, snapshot, failures) {
     }
 }
 
-function installZipControls(status) {
-    const panel = document.createElement('details');
-    panel.className = 'dashboard-image-options';
-    panel.dataset.imageTools = '';
-    panel.innerHTML = `<summary>대시보드 이미지 ZIP 다운로드</summary>
-        <fieldset><legend>ZIP에 담을 탭</legend><div class="dashboard-image-tabs"></div></fieldset>
-        <div class="dashboard-image-buttons"><button type="button" data-zip="selected">선택한 탭 ZIP</button>
-        <button type="button" data-zip="all">전체 탭 ZIP</button></div>`;
+function installZipControls() {
+    const panel = document.querySelector('.dashboard-image-options');
+    const status = panel.querySelector('.dashboard-image-status');
+    const monthField = document.getElementById('imageExportMonth');
+    monthField.value = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit' }).format(new Date());
     const tabs = panel.querySelector('.dashboard-image-tabs');
     for (const [key, [, label]] of Object.entries(imageTabs)) {
         const option = document.createElement('label');
@@ -120,13 +113,14 @@ function installZipControls(status) {
     }
     for (const button of panel.querySelectorAll('[data-zip]')) {
         button.addEventListener('click', () => {
+            if (!monthField.reportValidity()) return;
             const all = button.dataset.zip === 'all';
             const selected = all ? Object.keys(imageTabs) : Array.from(tabs.querySelectorAll('input:checked'), input => input.value);
             if (!selected.length) { status.textContent = 'ZIP에 담을 탭을 선택해 주세요.'; return; }
             runDownload(status, async () => {
+                const [year, month] = monthField.value.split('-').map(Number);
                 const snapshot = {
-                    year: currentYear, month: currentMonth, data: JSON.stringify(roadmapData),
-                    fullMonth: document.getElementById('spendingAnalysisFullMonth')?.checked,
+                    year, month: month - 1, data: JSON.stringify(roadmapData), fullMonth: true,
                 };
                 const JSZip = await loadLibrary('JSZip', 'vendor/jszip-3.10.1.min.js');
                 const zip = new JSZip();
@@ -146,7 +140,6 @@ function installZipControls(status) {
             });
         });
     }
-    status.before(panel);
 }
 
 let busy = false;
@@ -159,55 +152,4 @@ async function runDownload(status, action) {
     finally { busy = false; }
 }
 
-function install() {
-    const main = document.querySelector('body > main');
-    if (!main || !imageTabs[page]) return;
-    const style = document.createElement('link');
-    style.rel = 'stylesheet';
-    style.href = 'dashboard-image-export.css';
-    document.head.append(style);
-    const status = document.createElement('p');
-    status.className = 'dashboard-image-status';
-    status.dataset.imageTools = '';
-    status.setAttribute('role', 'status');
-    const header = main.querySelector('header') || main.querySelector(':scope > section > div:first-child, :scope > div:first-child');
-    header ? header.after(status) : main.prepend(status);
-    if (page === 'dashboard') installZipControls(status);
-
-    const refresh = () => {
-        if (!canExport(document, page)) return;
-        for (const { element, label } of findImageBlocks(document, page)) {
-            if (element.querySelector(':scope > [data-image-tools], :scope > summary > [data-image-tools]')) continue;
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'dashboard-image-button';
-            button.dataset.imageTools = '';
-            button.textContent = 'JPG 다운로드';
-            button.setAttribute('aria-label', `${label} JPG 다운로드`);
-            button.addEventListener('click', event => {
-                event.preventDefault();
-                event.stopPropagation();
-                runDownload(status, async () => {
-                    const selected = namedBlocks(document, page, pagePeriod()).find(entry => entry.element === element);
-                    if (!selected) throw new Error('현재 블록을 다운로드할 수 없습니다.');
-                    downloadFile(await captureImage(element), selected.filename);
-                    return `JPG 다운로드 · ${selected.filename}`;
-                });
-            });
-            if (element.matches('details')) element.querySelector('summary')?.append(button);
-            else element.prepend(button);
-        }
-    };
-    let timer;
-    const observer = new MutationObserver(records => {
-        if (records.some(record => record.target !== status)) {
-            clearTimeout(timer);
-            timer = setTimeout(refresh, 50);
-        }
-    });
-    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden'] });
-    refresh();
-}
-
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install, { once: true });
-else install();
+installZipControls();

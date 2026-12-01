@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>관리 · 월별 인증 이미지</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="atelier-theme.css">
+    <link rel="stylesheet" href="dashboard-image-export.css">
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row">
+    <script src="sidebar.js"></script>
+    <script>renderSidebar('imageManagement');</script>
+    <main class="flex-1 p-4 lg:p-8">
+        <div class="max-w-5xl mx-auto">
+            <header class="mb-6"><h2 class="text-3xl font-bold">관리</h2></header>
+            <section class="glass-panel p-4 sm:p-6 dashboard-image-options" aria-labelledby="imageExportTitle">
+                <h3 id="imageExportTitle" class="text-lg font-semibold mb-4">월별 인증 이미지</h3>
+                <label class="dashboard-image-month" for="imageExportMonth">조회 월</label>
+                <input id="imageExportMonth" type="month" min="1900-01" max="9999-12" required>
+                <fieldset>
+                    <legend>ZIP에 담을 탭</legend>
+                    <div class="dashboard-image-tabs"></div>
+                </fieldset>
+                <div class="dashboard-image-buttons">
+                    <button type="button" data-zip="selected">선택한 탭 ZIP</button>
+                    <button type="button" data-zip="all">전체 탭 ZIP</button>
+                </div>
+                <p class="dashboard-image-status" role="status"></p>
+            </section>
+        </div>
+    </main>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    <script src="firebase_init.js"></script>
+    <script src="data.js"></script>
+    <script type="module" src="dashboard-image-export.js"></script>
+    <script>window.addEventListener('load', loadData);</script>
+</body>
+</html>

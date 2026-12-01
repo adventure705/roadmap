@@ -18,9 +18,39 @@ export function loadLibrary(name, path) {
     return libraries.get(name);
 }
 
-function prepareImage(doc, target) {
+function replaceField(doc, field) {
+    const choice = field.matches('select');
+    const text = doc.createElement('span');
+    const style = doc.defaultView.getComputedStyle(field);
+    const height = field.getBoundingClientRect().height;
+    text.textContent = choice ? Array.from(field.selectedOptions, option => option.textContent).join(', ') : field.value;
+    for (const property of ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'letterSpacing', 'color', 'textAlign', 'backgroundColor', 'padding']) {
+        text.style[property] = style[property];
+    }
+    text.style.display = 'block';
+    text.style.minHeight = `${height}px`;
+    text.style.minWidth = '0';
+    text.style.flex = '1 1 auto';
+    text.style.whiteSpace = 'pre-wrap';
+    text.style.overflowWrap = 'anywhere';
+    text.style.lineHeight = '1.5';
+    field.replaceWith(text);
+}
+
+function prepareImage(doc, target, options) {
     const view = doc.defaultView;
     target.classList.add('dashboard-export-capture');
+    const layout = doc.createElement('style');
+    layout.textContent = `
+        .dashboard-export-capture { box-sizing: border-box; max-width: none !important; max-height: none !important; }
+        .dashboard-export-capture :is(table, tbody, thead, tr, td, th) { height: auto !important; max-height: none !important; }
+        .dashboard-export-capture table { table-layout: auto !important; }
+        .dashboard-export-capture :is(th, td, summary, p, h2, h3, h4, dt, dd, .truncate, [class*="line-clamp"]) {
+            white-space: pre-wrap !important; overflow-wrap: anywhere; overflow: visible !important;
+            text-overflow: clip !important; -webkit-line-clamp: unset !important; line-height: 1.5;
+        }
+    `;
+    doc.head.append(layout);
     if (target.matches('details')) target.open = true;
     target.querySelectorAll('details').forEach(node => { node.open = true; });
     target.querySelectorAll('[data-image-tools], .spending-actions > div, input[type="password"], input[type="file"]').forEach(node => node.remove());
@@ -33,31 +63,36 @@ function prepareImage(doc, target) {
             button.remove();
         }
     }
-    for (const field of target.querySelectorAll('textarea')) {
-        const text = doc.createElement('div');
-        text.textContent = field.value;
-        text.style.whiteSpace = 'pre-wrap';
-        text.style.overflowWrap = 'anywhere';
-        field.replaceWith(text);
+    for (const field of target.querySelectorAll('textarea, select, input:not([type]), input[type="text"], input[type="number"], input[type="date"], input[type="month"]')) {
+        if (field.getClientRects().length) replaceField(doc, field);
     }
     for (const sticky of target.querySelectorAll('th, td, thead')) {
         if (view.getComputedStyle(sticky).position === 'sticky') sticky.style.position = 'static';
     }
-    for (const node of [target, ...target.querySelectorAll('div')]) {
+    const scrollers = [];
+    for (const node of [target, ...target.querySelectorAll('div, section, article, ul, summary')]) {
         const style = view.getComputedStyle(node);
-        if (['auto', 'scroll', 'hidden'].includes(style.overflowY) && node.scrollHeight > node.clientHeight + 1) {
+        if (['auto', 'scroll', 'hidden', 'clip'].includes(style.overflowY) && node.scrollHeight > node.clientHeight) {
             node.style.height = 'auto';
             node.style.maxHeight = 'none';
-        }
-        if (['auto', 'scroll', 'hidden'].includes(style.overflowX) && node.scrollWidth > node.clientWidth + 1) {
             node.style.overflow = 'visible';
         }
+        if (['auto', 'scroll', 'hidden', 'clip'].includes(style.overflowX) && node.scrollWidth > node.clientWidth) {
+            node.style.overflow = 'visible';
+            scrollers.push(node);
+        }
+        node.scrollTop = node.scrollLeft = 0;
     }
-    const width = Math.max(target.offsetWidth, target.scrollWidth);
-    target.style.width = `${width}px`;
-    target.style.maxWidth = 'none';
+    const left = target.getBoundingClientRect().left;
+    const initialWidth = target.offsetWidth;
+    const width = scrollers.reduce((extent, node) => Math.max(extent, node.getBoundingClientRect().left - left + node.scrollWidth), target.scrollWidth);
+    target.style.width = `${Math.ceil(Math.max(initialWidth, width)) + 8}px`;
     target.style.height = 'auto';
-    target.style.maxHeight = 'none';
+    target.style.overflow = 'visible';
+    const { width: actualWidth, height } = target.getBoundingClientRect();
+    options.width = Math.ceil(Math.max(actualWidth, target.scrollWidth)) + 4;
+    options.height = Math.ceil(Math.max(height, target.scrollHeight)) + 4;
+    options.scale = Math.min(1.5, 16_000 / Math.max(options.width, options.height), Math.sqrt(24_000_000 / (options.width * options.height)));
 }
 
 export async function captureImage(element) {
@@ -67,7 +102,8 @@ export async function captureImage(element) {
     if (!element.isConnected) throw new Error('화면이 바뀌었습니다. 다시 시도해 주세요.');
     for (const canvas of element.querySelectorAll('canvas')) doc.defaultView.Chart?.getChart?.(canvas)?.update('none');
     const background = doc.defaultView.getComputedStyle(doc.documentElement).getPropertyValue('--surface').trim() || '#ffffff';
-    const image = await html2canvas(element, { backgroundColor: background, scale: 1.5, logging: false, onclone: prepareImage });
+    const options = { backgroundColor: background, logging: false, onclone: (clone, target) => prepareImage(clone, target, options) };
+    const image = await html2canvas(element, options);
     try {
         return await new Promise((resolve, reject) => image.toBlob(blob => {
             if (blob) resolve(blob);

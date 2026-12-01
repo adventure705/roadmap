@@ -4,7 +4,6 @@ const memo = block('#memoContainer > div > div', '메모', 'span');
 const sheet = label => table('#sheetBody', label);
 const financial = summary => [summary, block('#financialStandardView', '기존 내역'), block('#financialDashboardView', '월별 지출 추이')].filter(Boolean);
 
-export const annualTabs = new Set(['roadmap', 'installments', 'investment', 'business', 'tax', 'moneyPlan', 'management', 'memo']);
 
 export const imageTabs = {
     dashboard: ['dashboard.html', '대시보드', [

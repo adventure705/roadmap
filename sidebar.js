@@ -1,3 +1,4 @@
+const imageManagementMenu = { type: 'item', id: 'imageManagement', label: '관리', icon: '🗂️', link: 'image_management.html' };
 const defaultMenuConfig = [
     { type: 'item', id: 'dashboard', label: '대시보드', icon: '📊', link: 'dashboard.html' },
     { type: 'item', id: 'roadmap', label: '단기 로드맵', icon: '📅', link: 'roadmap.html' },
@@ -19,6 +20,7 @@ const defaultMenuConfig = [
     { type: 'header', label: '정보 관리' },
     { type: 'item', id: 'management', label: '정보 관리', icon: '📋', link: 'management.html' },
     { type: 'item', id: 'memo', label: '메모 관리', icon: '📝', link: 'memo.html' },
+    imageManagementMenu,
     { type: 'item', id: 'backup', label: '데이터 백업/복구', icon: '🛡️', link: '#', onclick: 'openBackupCenter()' }
 ];
 
@@ -31,17 +33,26 @@ if (!localStorage.getItem('sidebar_v4_swap_reset')) {
 function getMenuConfig() {
     try {
         if (typeof roadmapData !== 'undefined' && roadmapData.sidebarConfig && roadmapData.sidebarConfig.length > 0) {
-            return roadmapData.sidebarConfig;
+            return withImageManagementMenu(roadmapData.sidebarConfig);
         }
 
         const saved = localStorage.getItem('sidebar_config');
-        if (saved) return JSON.parse(saved);
+        if (saved) return withImageManagementMenu(JSON.parse(saved));
 
         return defaultMenuConfig;
     } catch (e) {
         console.error('Sidebar config load error:', e);
         return defaultMenuConfig;
     }
+}
+
+function withImageManagementMenu(config) {
+    if (!Array.isArray(config)) return defaultMenuConfig;
+    if (config.some(item => item.id === imageManagementMenu.id)) return config;
+    const backup = config.findIndex(item => item.id === 'backup');
+    const updated = [...config];
+    updated.splice(backup < 0 ? updated.length : backup, 0, imageManagementMenu);
+    return updated;
 }
 
 function saveMenuConfig(config) {
@@ -180,14 +191,6 @@ window.saveAndReloadSidebar = function () {
 }
 
 function renderSidebar(activePage) {
-    if (activePage !== 'secret_board' && !window.frameElement?.hasAttribute('data-dashboard-image-frame') && !document.getElementById('dashboardImageExportScript')) {
-        const script = document.createElement('script');
-        script.id = 'dashboardImageExportScript';
-        script.type = 'module';
-        script.src = 'dashboard-image-export.js';
-        script.dataset.page = activePage;
-        document.head.append(script);
-    }
     // 중복 방지: 이미 사이드바가 존재하면 기존 것을 제거
     const existingSidebar = document.getElementById('mainSidebar');
     if (existingSidebar) {
