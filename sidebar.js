@@ -180,6 +180,14 @@ window.saveAndReloadSidebar = function () {
 }
 
 function renderSidebar(activePage) {
+    if (activePage !== 'secret_board' && !window.frameElement?.hasAttribute('data-dashboard-image-frame') && !document.getElementById('dashboardImageExportScript')) {
+        const script = document.createElement('script');
+        script.id = 'dashboardImageExportScript';
+        script.type = 'module';
+        script.src = 'dashboard-image-export.js';
+        script.dataset.page = activePage;
+        document.head.append(script);
+    }
     // 중복 방지: 이미 사이드바가 존재하면 기존 것을 제거
     const existingSidebar = document.getElementById('mainSidebar');
     if (existingSidebar) {

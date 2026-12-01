@@ -128,6 +128,18 @@ let firebaseSyncStarted = false;
 let isDirty = false; // Flag to track local edits before sync
 
 function loadData() {
+    const imageFrame = window.frameElement;
+    if (imageFrame?.hasAttribute('data-dashboard-image-frame')) {
+        const snapshot = window.parent.getDashboardImageSnapshot?.(imageFrame);
+        if (!snapshot) return;
+        Object.assign(roadmapData, JSON.parse(snapshot.data));
+        currentYear = snapshot.year;
+        currentMonth = snapshot.month;
+        roadmapData.years[currentYear] ||= roadmapData.createYearData();
+        if (roadmapData.investment) roadmapData.investment.currentYear = currentYear;
+        if (roadmapData.tax_management) roadmapData.tax_management.currentYear = currentYear;
+        return;
+    }
     try {
         if (typeof localStorage !== 'undefined') {
             const lzSaved = localStorage.getItem('supermoon_data_lz');
@@ -271,6 +283,7 @@ function loadData() {
 const MAX_HISTORY_ITEMS = 20;
 
 function saveData(forceHistory = false) {
+    if (window.frameElement?.hasAttribute('data-dashboard-image-frame')) return;
     try {
         // 0. Integrity Check
         if (!roadmapData.memoPage || !Array.isArray(roadmapData.memoPage.common)) {
