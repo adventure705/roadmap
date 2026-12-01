@@ -20,7 +20,11 @@
                 <input id="imageExportMonth" type="month" min="1900-01" max="9999-12" required>
                 <fieldset>
                     <legend>ZIP에 담을 탭</legend>
-                    <div class="dashboard-image-tabs"></div>
+                    <div id="imageExportTabs" class="dashboard-image-tabs"></div>
+                    <div class="dashboard-image-buttons">
+                        <button type="button" data-select-tabs="all" aria-controls="imageExportTabs">전체 선택</button>
+                        <button type="button" data-select-tabs="none" aria-controls="imageExportTabs">전체 선택 해제</button>
+                    </div>
                 </fieldset>
                 <div class="dashboard-image-buttons">
                     <button type="button" data-zip="selected">선택한 탭 ZIP</button>

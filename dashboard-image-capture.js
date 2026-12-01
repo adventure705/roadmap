@@ -31,10 +31,36 @@ function replaceField(doc, field) {
     text.style.minHeight = `${height}px`;
     text.style.minWidth = '0';
     text.style.flex = '1 1 auto';
-    text.style.whiteSpace = 'pre-wrap';
-    text.style.overflowWrap = 'anywhere';
+    if (field.matches('textarea') && !field.closest('table')) text.classList.add('dashboard-export-memo');
     text.style.lineHeight = '1.5';
     field.replaceWith(text);
+}
+
+function markMemoText(target) {
+    if (target.closest('#memoContainer')) {
+        target.querySelectorAll('p.whitespace-pre-wrap').forEach(note => note.classList.add('dashboard-export-memo'));
+    }
+    for (const table of target.querySelectorAll('table')) {
+        const memoColumns = new Set();
+        for (const row of table.tHead?.rows || []) {
+            let column = 0;
+            for (const cell of row.cells) {
+                const label = cell.querySelector('textarea, input')?.value || cell.textContent;
+                if (cell.colSpan === 1 && /^(메모|비고|참고\s*사항|노트)/.test(label.trim())) memoColumns.add(column);
+                column += cell.colSpan;
+            }
+        }
+        if (!memoColumns.size) continue;
+        for (const body of table.tBodies) {
+            for (const row of body.rows) {
+                let column = 0;
+                for (const cell of row.cells) {
+                    if (cell.colSpan === 1 && memoColumns.has(column)) cell.classList.add('dashboard-export-memo');
+                    column += cell.colSpan;
+                }
+            }
+        }
+    }
 }
 
 function prepareImage(doc, target, options) {
@@ -44,10 +70,13 @@ function prepareImage(doc, target, options) {
     layout.textContent = `
         .dashboard-export-capture { box-sizing: border-box; max-width: none !important; max-height: none !important; }
         .dashboard-export-capture :is(table, tbody, thead, tr, td, th) { height: auto !important; max-height: none !important; }
-        .dashboard-export-capture table { table-layout: auto !important; }
+        .dashboard-export-capture table { table-layout: auto !important; width: max-content !important; min-width: 100%; }
         .dashboard-export-capture :is(th, td, summary, p, h2, h3, h4, dt, dd, .truncate, [class*="line-clamp"]) {
-            white-space: pre-wrap !important; overflow-wrap: anywhere; overflow: visible !important;
+            white-space: nowrap !important; overflow: visible !important;
             text-overflow: clip !important; -webkit-line-clamp: unset !important; line-height: 1.5;
+        }
+        .dashboard-export-capture :is(.dashboard-export-memo, .dashboard-export-memo *) {
+            max-width: 36em; white-space: pre-wrap !important; overflow-wrap: anywhere;
         }
     `;
     doc.head.append(layout);
@@ -63,6 +92,7 @@ function prepareImage(doc, target, options) {
             button.remove();
         }
     }
+    markMemoText(target);
     for (const field of target.querySelectorAll('textarea, select, input:not([type]), input[type="text"], input[type="number"], input[type="date"], input[type="month"]')) {
         if (field.getClientRects().length) replaceField(doc, field);
     }

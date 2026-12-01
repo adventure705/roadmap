@@ -5,6 +5,7 @@ const frames = new WeakMap();
 window.getDashboardImageSnapshot = frame => frames.get(frame);
 
 const periodOf = (year, month) => `${year}-${String(month + 1).padStart(2, '0')}`;
+const defaultSelectedTabs = new Set(['dashboard', 'roadmap', 'fixed', 'variable', 'cash', 'settlement', 'income']);
 
 
 function namedBlocks(doc, tab, period) {
@@ -107,9 +108,15 @@ function installZipControls() {
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox';
         checkbox.value = key;
-        checkbox.checked = key === 'dashboard';
+        checkbox.checked = defaultSelectedTabs.has(key);
         option.append(checkbox, ` ${label}`);
         tabs.append(option);
+    }
+    for (const button of panel.querySelectorAll('[data-select-tabs]')) {
+        button.addEventListener('click', () => {
+            const checked = button.dataset.selectTabs === 'all';
+            for (const checkbox of tabs.querySelectorAll('input')) checkbox.checked = checked;
+        });
     }
     for (const button of panel.querySelectorAll('[data-zip]')) {
         button.addEventListener('click', () => {
