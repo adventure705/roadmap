@@ -13,11 +13,13 @@
     const status = document.getElementById('delivery-status');
     const table = document.getElementById('delivery-orders');
     const ranking = document.getElementById('delivery-ranking');
-    const authButton = document.getElementById('delivery-auth');
-    const importLabel = document.getElementById('delivery-import-label');
     const importInput = document.getElementById('delivery-import');
-    let auth;
     let collection;
+    importInput.disabled = true;
+
+    function monthDocument(month) {
+        return collection.doc(`delivery_orders_${month}`);
+    }
     let readVersion = 0;
     let importing = false;
     const amountFormat = new Intl.NumberFormat('ko-KR');
@@ -103,8 +105,7 @@
         button.addEventListener('click', () => movePeriod(step));
     });
     function describeError(error) {
-        if (error.code === 'permission-denied') return '이 Google 계정에는 배달 내역 접근 권한이 없습니다.';
-        if (error.code === 'auth/popup-closed-by-user') return 'Google 로그인 창이 닫혔습니다.';
+        if (error.code === 'permission-denied') return '공유 저장소에 접근할 수 없습니다.';
         return error.message;
     }
 
@@ -112,13 +113,10 @@
         const version = ++readVersion;
         const key = selectedMonth;
         render({});
-        if (!auth?.currentUser) {
-            status.textContent = '배달 내역을 보려면 Google 계정으로 로그인하세요.';
-            return false;
-        }
+        if (!collection) return false;
         status.textContent = '선택한 달의 주문 내역을 불러오는 중입니다.';
         try {
-            const snapshot = await collection.doc(key).get({ source: 'server' });
+            const snapshot = await monthDocument(key).get({ source: 'server' });
             if (version !== readVersion) return false;
             render(snapshot.exists ? validateMonths({ [key]: snapshot.data().orders }) : {});
             status.textContent = '';
@@ -131,7 +129,7 @@
 
     importInput.addEventListener('change', async () => {
         const file = importInput.files[0];
-        if (!file || !auth?.currentUser || importing) return;
+        if (!file || !collection || importing) return;
         importing = true;
         importInput.disabled = true;
         try {
@@ -140,7 +138,7 @@
             if (entries.length > 500) throw new Error('한 번에 최대 500개월을 가져올 수 있습니다.');
             status.textContent = '주문 내역을 클라우드에 저장하는 중입니다.';
             const batch = collection.firestore.batch();
-            for (const [key, orders] of entries) batch.set(collection.doc(key), { orders });
+            for (const [key, orders] of entries) batch.set(monthDocument(key), { orders });
             await batch.commit();
             selectedMonth = Object.keys(incoming).sort().at(-1);
             if (await refresh()) {
@@ -156,37 +154,19 @@
         }
     });
 
-    try {
-        const app = firebase.initializeApp(firebase.app().options, 'roadmap-delivery');
-        auth = app.auth();
-        collection = app.firestore().collection('roadmap_delivery_private');
-        authButton.addEventListener('click', async () => {
-            authButton.disabled = true;
-            try {
-                if (auth.currentUser) {
-                    await auth.signOut();
-                } else {
-                    const provider = new firebase.auth.GoogleAuthProvider();
-                    provider.setCustomParameters({ prompt: 'select_account' });
-                    await auth.signInWithPopup(provider);
-                }
-            } catch (error) {
-                status.textContent = '로그인 상태를 변경하지 못했습니다. ' + describeError(error);
-            } finally {
-                authButton.disabled = false;
-            }
-        });
-        auth.onAuthStateChanged(user => {
-            authButton.textContent = user ? '로그아웃' : 'Google 계정으로 로그인';
-            importLabel.hidden = !user;
-            refresh();
-        }, error => {
-            render({});
-            status.textContent = describeError(error);
-        });
-    } catch (error) {
+    async function connect() {
         render({});
-        authButton.disabled = true;
-        status.textContent = '클라우드 연결을 시작하지 못했습니다. ' + describeError(error);
+        status.textContent = '공유 저장소에 연결하는 중입니다.';
+        try {
+            const auth = firebase.auth();
+            if (!auth.currentUser) await auth.signInAnonymously();
+            collection = firebase.firestore().collection('roadmap');
+            importInput.disabled = false;
+            await refresh();
+        } catch (error) {
+            status.textContent = '공유 저장소에 연결하지 못했습니다. ' + describeError(error);
+        }
     }
+
+    connect();
 })();
