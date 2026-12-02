@@ -1,4 +1,8 @@
 (() => {
+    const isShopping = Boolean(document.querySelector('[data-expense-view="shopping"]'));
+    const sourceFilter = document.getElementById('shopping-source');
+    const sources = { naverPay: '네이버페이', coupang: '쿠팡' };
+    const documentPrefix = isShopping ? 'online_shopping_orders_' : 'delivery_orders_';
     let selectedMonth = new Intl.DateTimeFormat('sv-SE', {
         timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit'
     }).format(new Date());
@@ -18,7 +22,7 @@
     importInput.disabled = true;
 
     function monthDocument(month) {
-        return collection.doc(`delivery_orders_${month}`);
+        return collection.doc(documentPrefix + month);
     }
     const yearCache = new Map();
     const yearLoads = new Map();
@@ -114,29 +118,32 @@
         document.getElementById('delivery-year').textContent = year + '년';
         document.getElementById('delivery-month').textContent = month + '월';
         document.getElementById('delivery-period').textContent = view === 'annual' ? year + '년' : year + '년 ' + month + '월';
-        document.getElementById('delivery-annual-heading').textContent = year + '년 배달 대시보드';
+        document.getElementById('delivery-annual-heading').textContent = year + '년 ' + (isShopping ? '온라인 쇼핑' : '배달') + ' 대시보드';
     }
 
     function renderMonthly() {
         table.replaceChildren();
-        const sortedOrders = sortRows(monthOrders, 'monthly', (order, key) => key === 'weekday' ? weekday(order.date) : order[key]);
+        const sortedOrders = sortRows(monthOrders, 'monthly', (order, key) => key === 'weekday' ? weekday(order.date) : key === 'source' ? sources[order.source] : order[key]);
         for (const order of sortedOrders) {
             const row = document.createElement('tr');
             row.className = 'border-t border-white/10';
             const weekdayText = '일월화수목금토'[weekday(order.date)] + '요일';
-            for (const value of [order.date, weekdayText, order.store, money(order.amount)]) {
+            const values = [order.date, weekdayText, order.store, money(order.amount)];
+            if (isShopping) values.splice(2, 0, sources[order.source]);
+            for (const value of values) {
                 const cell = row.insertCell();
                 cell.className = 'px-4 py-3';
                 cell.textContent = value;
             }
             row.cells[0].classList.add('whitespace-nowrap');
             row.cells[1].classList.add('whitespace-nowrap');
-            row.cells[3].classList.add('text-right', 'whitespace-nowrap', 'tabular-nums');
+            const amountCell = row.cells[values.length - 1];
+            amountCell.classList.add('text-right', 'whitespace-nowrap', 'tabular-nums');
             if (order.canceledAmount) {
                 const canceled = document.createElement('small');
                 canceled.className = 'block text-slate-400';
                 canceled.textContent = money(order.canceledAmount) + ' 취소';
-                row.cells[3].append(canceled);
+                amountCell.append(canceled);
             }
             table.append(row);
         }
@@ -241,7 +248,7 @@
 
     function loadYear(year) {
         if (yearLoads.has(year)) return yearLoads.get(year);
-        const prefix = `delivery_orders_${year}-`;
+        const prefix = documentPrefix + year + '-';
         const id = firebase.firestore.FieldPath.documentId();
         const request = collection.where(id, '>=', prefix + '01').where(id, '<=', prefix + '12')
             .get({ source: 'server' })
@@ -250,7 +257,11 @@
                 for (const doc of snapshot.docs) {
                     const key = doc.id.slice(-7);
                     if (key.startsWith(year + '-') && /^\d{4}-(0[1-9]|1[0-2])$/.test(key)) {
-                        months.set(key, validateMonths({ [key]: doc.data().orders })[key]);
+                        const data = doc.data();
+                        const orders = isShopping
+                            ? Object.keys(sources).flatMap(source => validateMonths({ [key]: data[source] ?? [] })[key].map(order => ({ ...order, source })))
+                            : validateMonths({ [key]: data.orders })[key];
+                        months.set(key, orders.sort((a, b) => b.date.localeCompare(a.date)));
                     }
                 }
                 if (yearLoads.get(year) === request) yearCache.set(year, months);
@@ -264,11 +275,13 @@
     }
 
     function renderCached(months) {
+        const source = sourceFilter?.value;
+        const filter = orders => source ? orders.filter(order => order.source === source) : orders;
         if (view === 'annual') {
-            yearOrders = [...months.values()].flat();
+            yearOrders = filter([...months.values()].flat());
             renderAnnual();
         } else {
-            monthOrders = months.get(selectedMonth) || [];
+            monthOrders = filter(months.get(selectedMonth) || []);
             renderMonthly();
             renderRanking();
         }
@@ -309,6 +322,8 @@
         }
     }
 
+    sourceFilter?.addEventListener('change', () => refresh());
+
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden && collection && !importing) refresh(true);
     });
@@ -319,17 +334,28 @@
         importing = true;
         importInput.disabled = true;
         try {
-            const incoming = validateMonths(JSON.parse(await file.text()));
+            const parsed = JSON.parse(await file.text());
+            const source = isShopping ? parsed?.source : null;
+            if (isShopping && !Object.hasOwn(sources, source)) throw new Error('결제처는 naverPay 또는 coupang이어야 합니다.');
+            const incoming = validateMonths(isShopping ? parsed.months : parsed);
             const entries = Object.entries(incoming);
             if (entries.length > 500) throw new Error('한 번에 최대 500개월을 가져올 수 있습니다.');
             status.textContent = '주문 내역을 클라우드에 저장하는 중입니다.';
             const batch = collection.firestore.batch();
-            for (const [key, orders] of entries) batch.set(monthDocument(key), { orders });
+            for (const [key, orders] of entries) {
+                if (isShopping) batch.set(monthDocument(key), { [source]: orders }, { merge: true });
+                else batch.set(monthDocument(key), { orders });
+            }
             await batch.commit();
             for (const [key, orders] of entries) {
                 const year = key.slice(0, 4);
                 yearLoads.delete(year);
-                yearCache.get(year)?.set(key, orders);
+                const months = yearCache.get(year);
+                if (!months) continue;
+                const next = isShopping
+                    ? [...(months.get(key) || []).filter(order => order.source !== source), ...orders.map(order => ({ ...order, source }))]
+                    : orders;
+                months.set(key, next.sort((a, b) => b.date.localeCompare(a.date)));
             }
             selectedMonth = Object.keys(incoming).sort().at(-1);
             if (await refresh()) {
