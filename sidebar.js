@@ -1,3 +1,4 @@
+const shoppingMenu = { type: 'item', id: 'online-shopping', label: '온라인 쇼핑', icon: '🛍️', link: 'online-shopping.html' };
 const deliveryMenu = { type: 'item', id: 'delivery', label: '배달', icon: '🛵', link: 'delivery.html' };
 const imageManagementMenu = { type: 'item', id: 'imageManagement', label: '관리', icon: '🗂️', link: 'image_management.html' };
 const defaultMenuConfig = [
@@ -10,6 +11,7 @@ const defaultMenuConfig = [
     { type: 'item', id: 'installments', label: '할부', icon: '💳', link: 'installments.html' },
     { type: 'item', id: 'settlement', label: '지출 예정산', icon: '💰', link: 'settlement.html' },
     deliveryMenu,
+    shoppingMenu,
     { type: 'header', label: '수입 관리' },
     { type: 'item', id: 'income', label: '총 수입', icon: '💰', link: 'income.html' },
     { type: 'item', id: 'investment', label: '투자 수입', icon: '📈', link: 'investment.html' },
@@ -49,11 +51,18 @@ function getMenuConfig() {
 }
 
 function withDeliveryMenu(config) {
-    if (config.some(item => item.id === deliveryMenu.id)) return config;
+    const updated = [...config];
+    const delivery = updated.findIndex(item => item.id === deliveryMenu.id);
+    if (delivery >= 0) {
+        if (!updated.some(item => item.id === shoppingMenu.id)) updated.splice(delivery + 1, 0, shoppingMenu);
+        return updated;
+    }
     const settlement = config.findIndex(item => item.id === 'settlement');
     const income = config.findIndex(item => item.id === 'income');
     const insertion = settlement >= 0 ? settlement + 1 : income >= 0 ? income : config.length;
-    return [...config.slice(0, insertion), deliveryMenu, ...config.slice(insertion)];
+    updated.splice(insertion, 0, deliveryMenu);
+    if (!updated.some(item => item.id === shoppingMenu.id)) updated.splice(insertion + 1, 0, shoppingMenu);
+    return updated;
 }
 
 function withImageManagementMenu(config) {
