@@ -151,7 +151,7 @@
                         </div>
                     </div>
 
-                    <div class="flex gap-2">
+                    <div class="flex flex-wrap gap-2">
                         <label
                             class="bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-lg text-sm font-bold transition flex items-center gap-2 cursor-pointer">
                             <span>📂</span> 엑셀 업로드
@@ -162,6 +162,9 @@
                         <button onclick="openBudgetModal()"
                             class="bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded-lg text-sm font-bold transition">💵
                             예산 설정</button>
+                        <button id="settlementBudgetClose" type="button"
+                            class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-bold transition">다음 달 예산 채우기</button>
+                        <span id="settlementBudgetCloseStatus" class="self-center text-sm text-gray-400" role="status"></span>
                     </div>
                 </div>
 
@@ -445,6 +448,8 @@
     <script src="financial.js"></script>
     <script src="settlement.js"></script>
     <script src="settlement-dashboard.js"></script>
+    <script src="settlement-budget-suggestions.js"></script>
+    <script src="settlement-budget-close.js"></script>
     <script>
         window.addEventListener('load', () => {
             // Ensure data is loaded first
