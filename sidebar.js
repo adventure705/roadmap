@@ -1,3 +1,4 @@
+const deliveryMenu = { type: 'item', id: 'delivery', label: '배달', icon: '🛵', link: 'delivery.html' };
 const imageManagementMenu = { type: 'item', id: 'imageManagement', label: '관리', icon: '🗂️', link: 'image_management.html' };
 const defaultMenuConfig = [
     { type: 'item', id: 'dashboard', label: '대시보드', icon: '📊', link: 'dashboard.html' },
@@ -8,6 +9,7 @@ const defaultMenuConfig = [
     { type: 'item', id: 'cash', label: '현금 지출', icon: '💸', link: 'cash_expenses.html' },
     { type: 'item', id: 'installments', label: '할부', icon: '💳', link: 'installments.html' },
     { type: 'item', id: 'settlement', label: '지출 예정산', icon: '💰', link: 'settlement.html' },
+    deliveryMenu,
     { type: 'header', label: '수입 관리' },
     { type: 'item', id: 'income', label: '총 수입', icon: '💰', link: 'income.html' },
     { type: 'item', id: 'investment', label: '투자 수입', icon: '📈', link: 'investment.html' },
@@ -33,17 +35,25 @@ if (!localStorage.getItem('sidebar_v4_swap_reset')) {
 function getMenuConfig() {
     try {
         if (typeof roadmapData !== 'undefined' && roadmapData.sidebarConfig && roadmapData.sidebarConfig.length > 0) {
-            return withImageManagementMenu(roadmapData.sidebarConfig);
+            return withDeliveryMenu(withImageManagementMenu(roadmapData.sidebarConfig));
         }
 
         const saved = localStorage.getItem('sidebar_config');
-        if (saved) return withImageManagementMenu(JSON.parse(saved));
+        if (saved) return withDeliveryMenu(withImageManagementMenu(JSON.parse(saved)));
 
         return defaultMenuConfig;
     } catch (e) {
         console.error('Sidebar config load error:', e);
         return defaultMenuConfig;
     }
+}
+
+function withDeliveryMenu(config) {
+    if (config.some(item => item.id === deliveryMenu.id)) return config;
+    const settlement = config.findIndex(item => item.id === 'settlement');
+    const income = config.findIndex(item => item.id === 'income');
+    const insertion = settlement >= 0 ? settlement + 1 : income >= 0 ? income : config.length;
+    return [...config.slice(0, insertion), deliveryMenu, ...config.slice(insertion)];
 }
 
 function withImageManagementMenu(config) {
