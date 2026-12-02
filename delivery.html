@@ -46,13 +46,13 @@
         #delivery-annual-table :is(th, td) { padding: 10px 12px; white-space: nowrap; border-bottom: 1px solid #e7e2d6; text-align: right; }
         #delivery-annual-table th:first-child { position: sticky; left: 0; z-index: 1; background: #fcfaf5; text-align: left; border-right: 1px solid #ded9cc; }
         #delivery-annual-table thead th { background: #eae6da; color: #4e4b3e; }
-        #delivery-annual-table tfoot :is(th, td) { background: #e3e6d7; color: #302f25; font-weight: 700; }
+        #delivery-annual-table tr.delivery-total-row :is(th, td) { background: #e3e6d7; color: #302f25; font-weight: 700; }
     </style>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js" defer></script>
     <script src="firebase_init.js" defer></script>
-    <script src="delivery.js?v=year-cache-1" defer></script>
+    <script src="delivery.js?v=annual-total-row-1" defer></script>
 </head>
 <body class="bg-dark text-white min-h-screen flex flex-col lg:flex-row shadow-2xl relative overflow-x-hidden">
     <script src="sidebar.js"></script>
@@ -139,7 +139,6 @@
                         <th scope="col"><button type="button" data-annual-sort="11">12월 <span aria-hidden="true"></span></button></th>
                     </tr></thead>
                     <tbody id="delivery-annual-orders"></tbody>
-                    <tfoot id="delivery-annual-totals"></tfoot>
                 </table>
             </div>
         </section>

@@ -185,9 +185,7 @@
     function renderAnnual() {
         const stores = totalsByStore(yearOrders);
         const tbody = document.getElementById('delivery-annual-orders');
-        const footer = document.getElementById('delivery-annual-totals');
         tbody.replaceChildren();
-        footer.replaceChildren();
         const monthTotals = Array(12).fill(0);
         let total = 0;
         let count = 0;
@@ -206,10 +204,11 @@
                 row.insertCell().textContent = value;
             }
             parent.append(row);
+            return row;
         }
+        if (stores.length) appendRow(tbody, '합계', total, count, monthTotals).classList.add('delivery-total-row');
         const sorted = sortRows(stores, 'annual', (entry, key) => entry[key] ?? entry.months[Number(key)]);
         for (const entry of sorted) appendRow(tbody, entry.store, entry.amount, entry.count, entry.months);
-        if (stores.length) appendRow(footer, '합계', total, count, monthTotals);
         document.getElementById('delivery-annual-summary').textContent = stores.length + '개 가게 · ' + count + '회 · ' + money(total);
         document.getElementById('delivery-annual-empty').hidden = stores.length > 0;
         document.getElementById('delivery-annual-grid').hidden = stores.length === 0;
