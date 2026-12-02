@@ -99,15 +99,19 @@
         for (const [key, orders] of Object.entries(input)) {
             if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(key) || !Array.isArray(orders)) throw new Error('조회 월 형식이 올바르지 않습니다.');
             result[key] = orders.map(order => {
-                const { date, store, amount, canceledAmount } = order ?? {};
+                const { date, store, amount, canceledAmount, title } = order ?? {};
                 const parsed = new Date(date + 'T00:00:00Z');
                 if (typeof date !== 'string' || !date.startsWith(key + '-') ||
                     !Number.isFinite(parsed.valueOf()) || parsed.toISOString().slice(0, 10) !== date ||
                     typeof store !== 'string' || !store.trim() || !Number.isSafeInteger(amount) || amount < 0 ||
+                    (isShopping && title !== undefined && (typeof title !== 'string' || title.length > 500)) ||
                     (canceledAmount !== undefined && (!Number.isSafeInteger(canceledAmount) || canceledAmount <= 0 || amount !== 0))) {
                     throw new Error(key + '에 유효하지 않은 주문이 있습니다.');
                 }
-                return canceledAmount === undefined ? { date, store: store.trim(), amount } : { date, store: store.trim(), amount, canceledAmount };
+                const normalized = { date, store: store.trim(), amount };
+                if (canceledAmount !== undefined) normalized.canceledAmount = canceledAmount;
+                if (isShopping && title?.trim()) normalized.title = title.trim();
+                return normalized;
             }).sort((a, b) => b.date.localeCompare(a.date));
         }
         return result;
@@ -123,13 +127,16 @@
 
     function renderMonthly() {
         table.replaceChildren();
-        const sortedOrders = sortRows(monthOrders, 'monthly', (order, key) => key === 'weekday' ? weekday(order.date) : key === 'source' ? sources[order.source] : order[key]);
+        const sortedOrders = sortRows(monthOrders, 'monthly', (order, key) => key === 'weekday' ? weekday(order.date) : key === 'source' ? sources[order.source] : (order[key] ?? ''));
         for (const order of sortedOrders) {
             const row = document.createElement('tr');
             row.className = 'border-t border-white/10';
             const weekdayText = '일월화수목금토'[weekday(order.date)] + '요일';
             const values = [order.date, weekdayText, order.store, money(order.amount)];
-            if (isShopping) values.splice(2, 0, sources[order.source]);
+            if (isShopping) {
+                values.splice(2, 0, sources[order.source]);
+                values.splice(4, 0, order.title || '—');
+            }
             for (const value of values) {
                 const cell = row.insertCell();
                 cell.className = 'px-4 py-3';
