@@ -52,7 +52,7 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js" defer></script>
     <script src="firebase_init.js" defer></script>
-    <script src="delivery.js?v=sort-indicators-1" defer></script>
+    <script src="delivery.js?v=year-cache-1" defer></script>
 </head>
 <body class="bg-dark text-white min-h-screen flex flex-col lg:flex-row shadow-2xl relative overflow-x-hidden">
     <script src="sidebar.js"></script>
@@ -114,9 +114,9 @@
         </section>
         </div>
         <section id="delivery-annual" class="glass-panel rounded-xl p-4 lg:p-6" hidden>
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div class="mb-4">
                 <h2 id="delivery-annual-heading" class="text-xl font-bold"></h2>
-                <p id="delivery-annual-summary" class="text-sm font-semibold"></p>
+                <p id="delivery-annual-summary" class="mt-1 text-sm font-semibold"></p>
             </div>
             <p id="delivery-annual-empty" class="text-sm" hidden>이 해에 표시할 주문이 없습니다.</p>
             <div id="delivery-annual-grid" class="delivery-annual-grid" role="region" aria-label="연간 가게별 월 결제액, 가로 스크롤 가능" tabindex="0" hidden>
