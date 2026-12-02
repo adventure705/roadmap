@@ -20,6 +20,8 @@
     function monthDocument(month) {
         return collection.doc(`delivery_orders_${month}`);
     }
+    const yearCache = new Map();
+    const yearLoads = new Map();
     let readVersion = 0;
     let view = 'monthly';
     let monthOrders = [];
@@ -238,47 +240,79 @@
         return error.message;
     }
 
-    async function refresh() {
-        const version = ++readVersion;
-        const currentView = view;
-        const key = selectedMonth;
-        const year = key.slice(0, 4);
-        renderPeriod();
-        if (currentView === 'annual') {
-            yearOrders = [];
+    function loadYear(year) {
+        if (yearLoads.has(year)) return yearLoads.get(year);
+        const prefix = `delivery_orders_${year}-`;
+        const id = firebase.firestore.FieldPath.documentId();
+        const request = collection.where(id, '>=', prefix + '01').where(id, '<=', prefix + '12')
+            .get({ source: 'server' })
+            .then(snapshot => {
+                const months = new Map();
+                for (const doc of snapshot.docs) {
+                    const key = doc.id.slice(-7);
+                    if (key.startsWith(year + '-') && /^\d{4}-(0[1-9]|1[0-2])$/.test(key)) {
+                        months.set(key, validateMonths({ [key]: doc.data().orders })[key]);
+                    }
+                }
+                if (yearLoads.get(year) === request) yearCache.set(year, months);
+                return months;
+            })
+            .finally(() => {
+                if (yearLoads.get(year) === request) yearLoads.delete(year);
+            });
+        yearLoads.set(year, request);
+        return request;
+    }
+
+    function renderCached(months) {
+        if (view === 'annual') {
+            yearOrders = [...months.values()].flat();
             renderAnnual();
         } else {
-            monthOrders = [];
+            monthOrders = months.get(selectedMonth) || [];
             renderMonthly();
             renderRanking();
         }
+    }
+
+    async function refresh(revalidate = false) {
+        const version = ++readVersion;
+        const year = selectedMonth.slice(0, 4);
+        renderPeriod();
         if (!collection) return false;
-        status.textContent = currentView === 'annual' ? '연간 주문 내역을 불러오는 중입니다.' : '선택한 달의 주문 내역을 불러오는 중입니다.';
+        const cached = yearCache.get(year);
+        if (cached) {
+            renderCached(cached);
+            if (!importing) status.textContent = '';
+            if (!revalidate) return true;
+        } else {
+            renderCached(new Map());
+            status.textContent = '선택한 연도의 배달 내역을 불러오는 중입니다.';
+        }
         try {
-            const keys = currentView === 'annual'
-                ? Array.from({ length: 12 }, (_, index) => year + '-' + String(index + 1).padStart(2, '0'))
-                : [key];
-            const snapshots = await Promise.all(keys.map(month => monthDocument(month).get({ source: 'server' })));
+            const months = await loadYear(year);
             if (version !== readVersion) return false;
-            const orders = snapshots.flatMap((snapshot, index) => {
-                const month = keys[index];
-                return snapshot.exists ? validateMonths({ [month]: snapshot.data().orders })[month] : [];
-            });
-            if (currentView === 'annual') {
-                yearOrders = orders;
-                renderAnnual();
-            } else {
-                monthOrders = orders;
-                renderMonthly();
-                renderRanking();
+            renderCached(months);
+            if (!importing) status.textContent = '';
+            for (const adjacent of [Number(year) - 1, Number(year) + 1]) {
+                const key = String(adjacent);
+                if (adjacent >= 1000 && adjacent <= 9999 && !yearCache.has(key)) {
+                    loadYear(key).catch(() => {});
+                }
             }
-            status.textContent = '';
             return true;
         } catch (error) {
-            if (version === readVersion) status.textContent = '주문 내역을 읽지 못했습니다. ' + describeError(error);
+            if (version === readVersion) {
+                const message = cached ? '최신 주문 내역을 확인하지 못했습니다. ' : '주문 내역을 읽지 못했습니다. ';
+                status.textContent = message + describeError(error);
+            }
             return false;
         }
     }
+
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && collection && !importing) refresh(true);
+    });
 
     importInput.addEventListener('change', async () => {
         const file = importInput.files[0];
@@ -293,6 +327,11 @@
             const batch = collection.firestore.batch();
             for (const [key, orders] of entries) batch.set(monthDocument(key), { orders });
             await batch.commit();
+            for (const [key, orders] of entries) {
+                const year = key.slice(0, 4);
+                yearLoads.delete(year);
+                yearCache.get(year)?.set(key, orders);
+            }
             selectedMonth = Object.keys(incoming).sort().at(-1);
             if (await refresh()) {
                 const count = Object.values(incoming).reduce((sum, orders) => sum + orders.length, 0);
