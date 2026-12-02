@@ -1,15 +1,12 @@
 (function (root) {
     'use strict';
 
-    function suggestNextSettlementBudget(years, categories, year, month) {
+    function suggestSettlementBudget(years, categories, year, month) {
         const { amountOf, categoryOf, monthOf } = root.settlementSpending;
-        const next = new Date(Date.UTC(year, month + 1, 1));
-        const targetYear = next.getUTCFullYear();
-        const targetMonth = next.getUTCMonth();
         let monthsUsed = 0;
         const totals = new Map(categories.filter(category => category !== '고정지출').map(category => [category, 0]));
 
-        for (let offset = 0; offset < 6; offset++) {
+        for (let offset = 1; offset <= 6; offset++) {
             const date = new Date(Date.UTC(year, month - offset, 1));
             const sourceYear = date.getUTCFullYear();
             const sourceMonth = date.getUTCMonth();
@@ -25,10 +22,10 @@
             if (hasRecords) monthsUsed++;
         }
 
-        const existing = years[targetYear]?.settlementData?.budgets?.[targetMonth] || {};
+        const existing = years[year]?.settlementData?.budgets?.[month] || {};
         const estimates = monthsUsed ? [...totals].map(([category, total]) => [category, Math.max(0, Math.round(total / monthsUsed))]) : [];
-        return { targetYear, targetMonth, monthsUsed, budgets: { ...Object.fromEntries(estimates), ...existing } };
+        return { monthsUsed, budgets: { ...Object.fromEntries(estimates), ...existing } };
     }
 
-    root.suggestNextSettlementBudget = suggestNextSettlementBudget;
+    root.suggestSettlementBudget = suggestSettlementBudget;
 })(typeof window !== 'undefined' ? window : globalThis);
