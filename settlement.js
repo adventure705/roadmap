@@ -699,12 +699,24 @@ function getWeeksInMonth(year, month) {
 
 
 // --- 3. Budget Modal ---
+let settlementBudgetPeriod = null;
+
 function openBudgetModal() {
-    const modal = document.getElementById('budgetModal');
+    renderBudgetInputs(currentYear, currentMonth);
+    document.getElementById('budgetModal').style.display = 'flex';
+}
+
+function renderBudgetInputs(year, month, draft) {
     const tbody = document.getElementById('budgetModalList');
     const cats = roadmapData.categories.settlement;
-    const stData = getSettlementData();
-    const budgets = stData.budgets[currentMonth] || {};
+    const budgets = draft || roadmapData.years[year]?.settlementData?.budgets?.[month] || {};
+    const fillButton = document.getElementById('settlementBudgetClose');
+    settlementBudgetPeriod = { year, month };
+    document.getElementById('settlementBudgetTitle').textContent = `${year}년 ${month + 1}월 예산 설정`;
+    document.getElementById('settlementBudgetCloseStatus').textContent = '';
+    fillButton.hidden = Boolean(draft);
+    fillButton.disabled = false;
+    tbody.oninput = () => { fillButton.disabled = true; };
 
     let html = '';
     cats.forEach(cat => {
@@ -715,29 +727,31 @@ function openBudgetModal() {
                 <input type="text" data-cat="${cat}" class="w-full bg-gray-900 border border-gray-700 rounded px-2 py-1 text-right text-white focus:border-blue-500 outline-none" 
                     value="${formatMoneyFull(val)}"
                     onfocus="this.value = this.value.replace(/,/g, '')"
-                    onblur="this.value = formatMoneyFull(parseInt(this.value)||0)"
+                    onblur="this.value = formatMoneyFull(parseInt(this.value.replace(/,/g, '')) || 0)"
                 >
             </td>
         </tr>`;
     });
     tbody.innerHTML = html;
-    modal.style.display = 'flex';
 }
 
 function closeBudgetModal() {
     document.getElementById('budgetModal').style.display = 'none';
+    settlementBudgetPeriod = null;
 }
 
 function saveBudgets() {
+    if (!settlementBudgetPeriod) return;
+    const { year, month } = settlementBudgetPeriod;
     const inputs = document.querySelectorAll('#budgetModalList input');
-    const yearData = roadmapData.years[currentYear];
+    const yearData = roadmapData.years[year] ||= roadmapData.createYearData();
 
     // Ensure structure
     if (!yearData.settlementData) yearData.settlementData = { budgets: [], rules: {} };
     if (!yearData.settlementData.budgets) yearData.settlementData.budgets = Array.from({ length: 12 }, () => ({}));
-    if (!yearData.settlementData.budgets[currentMonth]) yearData.settlementData.budgets[currentMonth] = {};
+    if (!yearData.settlementData.budgets[month]) yearData.settlementData.budgets[month] = {};
 
-    const targetMap = yearData.settlementData.budgets[currentMonth];
+    const targetMap = yearData.settlementData.budgets[month];
 
     inputs.forEach(inp => {
         const cat = inp.dataset.cat;
