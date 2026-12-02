@@ -1,6 +1,16 @@
 (() => {
     const storageKey = 'roadmap_delivery_months_v1';
-    const month = document.getElementById('delivery-month');
+    let selectedMonth = new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit'
+    }).format(new Date());
+
+    function movePeriod(months) {
+        const [year, month] = selectedMonth.split('-').map(Number);
+        const next = new Date(Date.UTC(year, month - 1 + months, 1));
+        if (next.getUTCFullYear() < 1000 || next.getUTCFullYear() > 9999) return;
+        selectedMonth = next.toISOString().slice(0, 7);
+        refresh();
+    }
     const status = document.getElementById('delivery-status');
     const table = document.getElementById('delivery-orders');
     const ranking = document.getElementById('delivery-ranking');
@@ -36,7 +46,11 @@
     }
 
     function render(months) {
-        const orders = months[month.value] || [];
+        const [year, month] = selectedMonth.split('-').map(Number);
+        document.getElementById('delivery-year').textContent = year + '년';
+        document.getElementById('delivery-month').textContent = month + '월';
+        document.getElementById('delivery-period').textContent = year + '년 ' + month + '월';
+        const orders = months[selectedMonth] || [];
         table.replaceChildren();
         ranking.replaceChildren();
         const totals = new Map();
@@ -84,10 +98,12 @@
         document.getElementById('delivery-total').textContent = orders.length + '건 · ' + money(total);
     }
 
-    month.value = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit' }).format(new Date());
-    month.addEventListener('change', () => render(readMonths()));
+    document.querySelectorAll('[data-year-step], [data-month-step]').forEach(button => {
+        const step = button.dataset.yearStep ? Number(button.dataset.yearStep) * 12 : Number(button.dataset.monthStep);
+        button.addEventListener('click', () => movePeriod(step));
+    });
     window.addEventListener('storage', event => {
-        if (event.key === storageKey) render(readMonths());
+        if (event.key === storageKey || event.key === null) refresh();
     });
     document.getElementById('delivery-import').addEventListener('change', async event => {
         const input = event.currentTarget;
@@ -96,7 +112,7 @@
             const incoming = validateMonths(JSON.parse(await input.files[0].text()));
             const months = { ...readMonths(), ...incoming };
             localStorage.setItem(storageKey, JSON.stringify(months));
-            month.value = Object.keys(incoming).sort().at(-1);
+            selectedMonth = Object.keys(incoming).sort().at(-1);
             render(readMonths());
             const count = Object.values(incoming).reduce((sum, orders) => sum + orders.length, 0);
             status.textContent = Object.keys(incoming).length + '개월 · ' + count + '건을 저장했습니다.';
@@ -106,9 +122,14 @@
             input.value = '';
         }
     });
-    try {
-        render(readMonths());
-    } catch (error) {
-        status.textContent = '주문 내역을 읽지 못했습니다. ' + error.message;
+    function refresh() {
+        try {
+            render(readMonths());
+        } catch (error) {
+            render({});
+            status.textContent = '주문 내역을 읽지 못했습니다. ' + error.message;
+        }
     }
+
+    refresh();
 })();
