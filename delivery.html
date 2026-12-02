@@ -37,7 +37,11 @@
         .delivery-rank meter::-webkit-meter-optimum-value { background: #38bdf8; }
         .delivery-rank meter::-moz-meter-bar { background: #38bdf8; }
     </style>
-    <script src="delivery.js?v=period-controls-1" defer></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js" defer></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js" defer></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js" defer></script>
+    <script src="firebase_init.js" defer></script>
+    <script src="delivery.js?v=private-cloud-1" defer></script>
 </head>
 <body class="bg-dark text-white min-h-screen flex flex-col lg:flex-row shadow-2xl relative overflow-x-hidden">
     <script src="sidebar.js"></script>
@@ -61,12 +65,13 @@
                 <span id="delivery-period" class="sr-only" aria-live="polite"></span>
             </div>
             <div class="flex flex-wrap gap-3 items-end">
-                <label class="bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-lg text-sm font-bold transition flex items-center gap-2 cursor-pointer focus-within:ring-2 focus-within:ring-white">📂 주문 파일 불러오기
+                <button type="button" id="delivery-auth" class="rounded-lg bg-card border border-white/10 px-4 py-2 text-sm font-semibold">Google 계정으로 로그인</button>
+                <label id="delivery-import-label" hidden class="bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-lg text-sm font-bold transition flex items-center gap-2 cursor-pointer focus-within:ring-2 focus-within:ring-white">📂 주문 파일 불러오기
                     <input id="delivery-import" type="file" accept=".json,application/json" class="sr-only">
                 </label>
             </div>
         </header>
-        <p class="text-sm text-slate-400 mb-2">주문 내역은 이 브라우저에 저장됩니다.</p>
+        <p class="text-sm text-slate-400 mb-2">Google 계정으로 로그인하면 기기 간 주문 내역이 동기화됩니다.</p>
         <p id="delivery-status" role="status" class="text-sm mb-4"></p>
         <section class="glass-panel rounded-xl p-4 lg:p-6 mb-5">
             <h2 class="text-lg font-semibold mb-3">가게별 결제액 순위</h2>

@@ -1,5 +1,4 @@
 (() => {
-    const storageKey = 'roadmap_delivery_months_v1';
     let selectedMonth = new Intl.DateTimeFormat('sv-SE', {
         timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit'
     }).format(new Date());
@@ -14,14 +13,15 @@
     const status = document.getElementById('delivery-status');
     const table = document.getElementById('delivery-orders');
     const ranking = document.getElementById('delivery-ranking');
+    const authButton = document.getElementById('delivery-auth');
+    const importLabel = document.getElementById('delivery-import-label');
+    const importInput = document.getElementById('delivery-import');
+    let auth;
+    let collection;
+    let readVersion = 0;
+    let importing = false;
     const amountFormat = new Intl.NumberFormat('ko-KR');
     const money = amount => amountFormat.format(amount) + '원';
-
-    function readMonths() {
-        const saved = JSON.parse(localStorage.getItem(storageKey) || '{}');
-        if (!saved || Array.isArray(saved) || typeof saved !== 'object') throw new Error('저장된 주문 파일 형식이 올바르지 않습니다.');
-        return saved;
-    }
 
     function validateMonths(input) {
         if (!input || Array.isArray(input) || typeof input !== 'object' || !Object.keys(input).length) {
@@ -102,34 +102,91 @@
         const step = button.dataset.yearStep ? Number(button.dataset.yearStep) * 12 : Number(button.dataset.monthStep);
         button.addEventListener('click', () => movePeriod(step));
     });
-    window.addEventListener('storage', event => {
-        if (event.key === storageKey || event.key === null) refresh();
-    });
-    document.getElementById('delivery-import').addEventListener('change', async event => {
-        const input = event.currentTarget;
-        try {
-            if (!input.files.length) return;
-            const incoming = validateMonths(JSON.parse(await input.files[0].text()));
-            const months = { ...readMonths(), ...incoming };
-            localStorage.setItem(storageKey, JSON.stringify(months));
-            selectedMonth = Object.keys(incoming).sort().at(-1);
-            render(readMonths());
-            const count = Object.values(incoming).reduce((sum, orders) => sum + orders.length, 0);
-            status.textContent = Object.keys(incoming).length + '개월 · ' + count + '건을 저장했습니다.';
-        } catch (error) {
-            status.textContent = '가져오지 못했습니다. ' + error.message;
-        } finally {
-            input.value = '';
+    function describeError(error) {
+        if (error.code === 'permission-denied') return '이 Google 계정에는 배달 내역 접근 권한이 없습니다.';
+        if (error.code === 'auth/popup-closed-by-user') return 'Google 로그인 창이 닫혔습니다.';
+        return error.message;
+    }
+
+    async function refresh() {
+        const version = ++readVersion;
+        const key = selectedMonth;
+        render({});
+        if (!auth?.currentUser) {
+            status.textContent = '배달 내역을 보려면 Google 계정으로 로그인하세요.';
+            return false;
         }
-    });
-    function refresh() {
+        status.textContent = '선택한 달의 주문 내역을 불러오는 중입니다.';
         try {
-            render(readMonths());
+            const snapshot = await collection.doc(key).get({ source: 'server' });
+            if (version !== readVersion) return false;
+            render(snapshot.exists ? validateMonths({ [key]: snapshot.data().orders }) : {});
+            status.textContent = '';
+            return true;
         } catch (error) {
-            render({});
-            status.textContent = '주문 내역을 읽지 못했습니다. ' + error.message;
+            if (version === readVersion) status.textContent = '주문 내역을 읽지 못했습니다. ' + describeError(error);
+            return false;
         }
     }
 
-    refresh();
+    importInput.addEventListener('change', async () => {
+        const file = importInput.files[0];
+        if (!file || !auth?.currentUser || importing) return;
+        importing = true;
+        importInput.disabled = true;
+        try {
+            const incoming = validateMonths(JSON.parse(await file.text()));
+            const entries = Object.entries(incoming);
+            if (entries.length > 500) throw new Error('한 번에 최대 500개월을 가져올 수 있습니다.');
+            status.textContent = '주문 내역을 클라우드에 저장하는 중입니다.';
+            const batch = collection.firestore.batch();
+            for (const [key, orders] of entries) batch.set(collection.doc(key), { orders });
+            await batch.commit();
+            selectedMonth = Object.keys(incoming).sort().at(-1);
+            if (await refresh()) {
+                const count = Object.values(incoming).reduce((sum, orders) => sum + orders.length, 0);
+                status.textContent = entries.length + '개월 · ' + count + '건을 클라우드에 저장했습니다.';
+            }
+        } catch (error) {
+            status.textContent = '가져오지 못했습니다. ' + describeError(error);
+        } finally {
+            importing = false;
+            importInput.disabled = false;
+            importInput.value = '';
+        }
+    });
+
+    try {
+        const app = firebase.initializeApp(firebase.app().options, 'roadmap-delivery');
+        auth = app.auth();
+        collection = app.firestore().collection('roadmap_delivery_private');
+        authButton.addEventListener('click', async () => {
+            authButton.disabled = true;
+            try {
+                if (auth.currentUser) {
+                    await auth.signOut();
+                } else {
+                    const provider = new firebase.auth.GoogleAuthProvider();
+                    provider.setCustomParameters({ prompt: 'select_account' });
+                    await auth.signInWithPopup(provider);
+                }
+            } catch (error) {
+                status.textContent = '로그인 상태를 변경하지 못했습니다. ' + describeError(error);
+            } finally {
+                authButton.disabled = false;
+            }
+        });
+        auth.onAuthStateChanged(user => {
+            authButton.textContent = user ? '로그아웃' : 'Google 계정으로 로그인';
+            importLabel.hidden = !user;
+            refresh();
+        }, error => {
+            render({});
+            status.textContent = describeError(error);
+        });
+    } catch (error) {
+        render({});
+        authButton.disabled = true;
+        status.textContent = '클라우드 연결을 시작하지 못했습니다. ' + describeError(error);
+    }
 })();
