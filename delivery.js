@@ -48,7 +48,7 @@
                 const direction = sort.direction === 1 ? 'ascending' : 'descending';
                 if (active) header.setAttribute('aria-sort', direction);
                 else header.removeAttribute('aria-sort');
-                button.querySelector('span').textContent = active ? (sort.direction === 1 ? '↑' : '↓') : '↕';
+                button.querySelector('span').textContent = sortState[kind] && active ? (sort.direction === 1 ? '↑' : '↓') : '';
             }
         }
         for (const button of buttons) {
