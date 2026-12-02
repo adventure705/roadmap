@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>슈퍼문 로드맵 - 배달</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>tailwind.config = { theme: { extend: { colors: { dark: '#0f172a', card: '#1e293b' } } } };</script>
+    <link rel="stylesheet" href="atelier-theme.css">
+    <style>
+        .sidebar-link:hover, .sidebar-link.active { color: #60a5fa; background: #3b82f626; border-right: 3px solid #60a5fa; }
+        .delivery-rank { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; }
+        .delivery-rank meter { grid-column: 1 / -1; width: 100%; height: 12px; accent-color: #38bdf8; }
+        .delivery-rank meter::-webkit-meter-optimum-value { background: #38bdf8; }
+        .delivery-rank meter::-moz-meter-bar { background: #38bdf8; }
+    </style>
+    <script src="delivery.js" defer></script>
+</head>
+<body class="bg-dark text-white min-h-screen flex flex-col lg:flex-row">
+    <script src="sidebar.js"></script>
+    <script>renderSidebar('delivery');</script>
+    <main class="flex-1 min-w-0 p-4 lg:p-8">
+        <header class="flex flex-wrap items-end justify-between gap-4 mb-6">
+            <h1 class="text-2xl font-bold">배달</h1>
+            <div class="flex flex-wrap gap-3 items-end">
+                <label class="grid gap-1 text-sm">조회 월
+                    <input id="delivery-month" type="month" class="rounded-lg bg-card border border-slate-600 px-3 py-2 [color-scheme:dark]">
+                </label>
+                <label class="grid gap-1 text-sm">주문 파일 불러오기
+                    <input id="delivery-import" type="file" accept=".json,application/json" class="max-w-full text-sm file:bg-card file:text-white file:border-0 file:rounded-lg file:px-3 file:py-2">
+                </label>
+            </div>
+        </header>
+        <p class="text-sm text-slate-400 mb-2">주문 내역은 이 브라우저에 저장됩니다.</p>
+        <p id="delivery-status" role="status" class="text-sm mb-4"></p>
+        <section class="bg-card rounded-xl border border-white/10 p-4 lg:p-6 mb-5">
+            <h2 class="text-lg font-semibold mb-3">가게별 결제액 순위</h2>
+            <ol id="delivery-ranking" class="grid gap-3"></ol>
+            <p id="delivery-no-spend" class="text-slate-400" hidden>결제액이 있는 주문이 없습니다.</p>
+        </section>
+        <section class="bg-card rounded-xl border border-white/10 overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-2 p-4">
+                <h2 class="text-lg font-semibold">월별 주문 내역</h2>
+                <p id="delivery-total" class="text-sm"></p>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-slate-900/50"><tr>
+                        <th scope="col" class="px-4 py-3 whitespace-nowrap">날짜</th>
+                        <th scope="col" class="px-4 py-3 whitespace-nowrap">요일</th>
+                        <th scope="col" class="px-4 py-3">가게 이름</th>
+                        <th scope="col" class="px-4 py-3 text-right whitespace-nowrap">결제금액</th>
+                    </tr></thead>
+                    <tbody id="delivery-orders"></tbody>
+                </table>
+            </div>
+            <p id="delivery-empty" class="p-4 text-slate-400" hidden>이 달에 표시할 주문이 없습니다.</p>
+        </section>
+    </main>
+</body>
+</html>
