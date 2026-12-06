@@ -42,6 +42,10 @@ function renderAll() {
     renderMemos();
 }
 
+function updateUI() {
+    renderAll();
+}
+
 function renderTitles() {
     const t1 = document.getElementById('titleBlock1');
     const t2 = document.getElementById('titleBlock2');
@@ -96,7 +100,7 @@ function changeYear(delta) {
 }
 
 function getActiveGrid(blockId) {
-    if (blockId === 'block1') return roadmapData.investment.block1;
+    if (blockId === 'block1') return ensureInvestmentLinksColumn(roadmapData.investment.block1);
 
     const inv = roadmapData.investment.investors.find(i => i.id == roadmapData.investment.selectedInvestorId);
     if (!inv) return null;
@@ -131,7 +135,7 @@ function getActiveGrid(blockId) {
                 });
             }
         }
-        return inv.years[curYear];
+        return ensureInvestmentLinksColumn(inv.years[curYear]);
     }
 
     return null; // Should not reach here
@@ -169,6 +173,7 @@ function renderTable(blockId) {
 
     // Helper to determine if a column should be summed
     const isSummableCol = (colName) => {
+        if (isInvestmentLinksColumn(colName)) return false;
         const raw = (colName || '').replace(/\s+/g, '');
         if (raw === '세후이자') return false;
         if (raw === '현황') return false;
@@ -298,6 +303,11 @@ function renderTable(blockId) {
             const colColor = grid.colColors[cIdx] || '';
             const finalBgString = (rowColor && rowColor !== 'transparent') ? rowColor : (colColor && colColor !== 'transparent' ? colColor : '');
 
+            if (isInvestmentLinksColumn(col)) {
+                html += `<td class="p-0 border border-white/10" style="background-color: ${finalBgString}22">${isSumRow ? '' : renderInvestmentLinks(val, blockId, rIdx, cIdx)}</td>`;
+                return;
+            }
+
             // Formatting check
             const colNameRaw = (grid.cols[cIdx] || '').replace(/\s+/g, '');
             const isUSD = (grid.cols[cIdx] || '').toUpperCase().includes('USD') || (grid.cols[cIdx] || '').includes('달러');
@@ -354,7 +364,7 @@ function renderTable(blockId) {
                             // That implies Vertical columns totals.
                             // Wait, if "세후 이자" is a column, then the question is about the vertical sum at the bottom.
                             // So my change above handles it.
-                            if (!sumCols[ci]) checkAndAdd(grid.data[`${rIdx}-${ci}`]);
+                            if (!sumCols[ci] && !isInvestmentLinksColumn(grid.cols[ci])) checkAndAdd(grid.data[`${rIdx}-${ci}`]);
                         });
                     }
                 } else if (sumRows[rIdx] && sumCols[cIdx]) {
@@ -362,7 +372,7 @@ function renderTable(blockId) {
                     grid.rows.forEach((_, ri) => {
                         const rowStatus = statusIdx > -1 ? grid.data[`${ri}-${statusIdx}`] : '';
                         if (!sumRows[ri] && rowStatus !== '완료') {
-                            grid.cols.forEach((_, ci) => { if (!sumCols[ci]) checkAndAdd(grid.data[`${ri}-${ci}`]); });
+                            grid.cols.forEach((col, ci) => { if (!sumCols[ci] && !isInvestmentLinksColumn(col)) checkAndAdd(grid.data[`${ri}-${ci}`]); });
                         }
                     });
 
@@ -751,7 +761,7 @@ function updateCell(blockId, rIdx, cIdx, value) {
 
     // Auto Format (Exclude status column from money formatting)
     const statusIdx = grid.cols.findIndex(c => c.trim() === '현황');
-    const formatted = (statusIdx === cIdx) ? value : autoFormatValue(value, blockId);
+    const formatted = statusIdx === cIdx || isInvestmentLinksColumn(grid.cols[cIdx]) ? value : autoFormatValue(value, blockId);
     grid.data[`${rIdx}-${cIdx}`] = formatted;
 
     if (statusIdx === cIdx) {
